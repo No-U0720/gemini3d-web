@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gemini 336L Web 3D Measurement</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --panel: #171d27;
+      --card: #1e2634;
+      --border: #2c374b;
+      --text: #e6edf7;
+      --muted: #8fa1b9;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --yellow: #facc15;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 12px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .badge {
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.ok { color: #86efac; border-color: #166534; background: #052e16; }
+    .badge.err { color: #fca5a5; border-color: #991b1b; background: #450a0a; }
+    .badge.rec { color: #fecaca; border-color: #dc2626; background: #7f1d1d; animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.55} }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 16px;
+      padding: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1024px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .viewport-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .video-wrap {
+      position: relative;
+      width: 100%;
+      background: #070a0f;
+      border-radius: 8px;
+      overflow: hidden;
+      cursor: crosshair;
+      user-select: none;
+    }
+    .video-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .video-wrap svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .hint-bar {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .metric {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .metric .label { font-size: 11px; color: var(--muted); }
+    .metric .val { font-size: 19px; font-weight: 700; margin-top: 2px; color: var(--yellow); }
+    .metric.primary .val { color: var(--accent); }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .btn-row.three { grid-template-columns: repeat(3, 1fr); }
+    button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover { border-color: var(--accent); background: #263144; }
+    button.active { background: #0c4a6e; border-color: var(--accent); color: #e0f2fe; }
+    button.danger { background: #450a0a; border-color: #b91c1c; color: #fecaca; }
+    button.success { background: #052e16; border-color: #15803d; color: #bbf7d0; }
+
+    .input-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    input[type="number"] {
+      flex: 1;
+      min-width: 0;
+      background: #0d1118;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+    .note { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.45; }
+    .file-list {
+      max-height: 130px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 6px;
+    }
+    .file-list a {
+      color: var(--accent);
+      font-size: 12px;
+      text-decoration: none;
+      padding: 4px 6px;
+      background: var(--card);
+      border-radius: 6px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .file-list a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>🎯 Gemini 336L Web 3D 量測</span>
+      <span id="connBadge" class="badge">連線中...</span>
+      <span id="recBadge" class="badge rec" style="display:none;">● REC 00:00</span>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <span id="devInfo" class="badge">-</span>
+      <span id="fpsInfo" class="badge">0 FPS</span>
+      <span id="fxInfo" class="badge">fx: -</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="viewport-card">
+      <div id="videoWrap" class="video-wrap" title="左鍵點擊量測 / 右鍵清除">
+        <img id="streamImg" src="/video_feed" alt="Gemini 336L Live Stream" />
+        <svg id="overlaySvg"></svg>
+      </div>
+      <div class="hint-bar">
+        <span id="statusText">初始化中...</span>
+        <span id="cursorCoord">座標: (-, -) | Z: -</span>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="card">
+        <h3>即時量測數據</h3>
+        <div class="metrics">
+          <div class="metric primary">
+            <div class="label">兩點長度 (mm)</div>
+            <div id="valLen" class="val">-</div>
+          </div>
+          <div class="metric">
+            <div class="label">高度差 dZ / 像素</div>
+            <div id="valDzPx" class="val" style="font-size:15px;">-</div>
+          </div>
+          <div class="metric">
+            <div class="label">圓形直徑 (mm)</div>
+            <div id="valCircle" class="val">-</div>
+          </div>
+          <div class="metric">
+            <div class="label">游標深度 Z (mm)</div>
+            <div id="valHoverZ" class="val" style="color:#86efac;">-</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>量測模式與畫面</h3>
+        <div class="btn-row">
+          <button id="btnMode2pt" class="active" onclick="setMode('2pt')">📏 兩點 3D 測距</button>
+          <button id="btnModeCircle" onclick="setMode('circle')">⭕ 找物體圓形</button>
+        </div>
+        <div class="btn-row three" style="margin-top:8px;">
+          <button id="btnViewRgb" class="active" onclick="setViewMode('rgb')">RGB</button>
+          <button id="btnViewDepth" onclick="setViewMode('depth')">深度熱圖</button>
+          <button id="btnViewOverlay" onclick="setViewMode('overlay')">疊合</button>
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button onclick="clearMarks()">🔄 清除標記 (右鍵)</button>
+          <button id="btnLaser" onclick="toggleLaser()">🔦 IR 雷射: OFF</button>
+        </div>
+        <div class="note">注意：樹莓派 5 開啟 IR 雷射建議接官方 27W (5V/5A) 電源並直插 USB 3.0 孔。</div>
+      </div>
+
+      <div class="card">
+        <h3>平面深度鎖定 &amp; 尺寸校正</h3>
+        <div class="btn-row">
+          <button id="btnPlaneToggle" onclick="armPlanePick()">📌 點畫面鎖定 Z</button>
+          <button onclick="clearPlaneZ()">🔓 解除平面 Z</button>
+        </div>
+        <div class="input-row">
+          <input id="inputPlaneZ" type="number" step="0.1" placeholder="手動輸入 Z (mm)，如 350" />
+          <button onclick="setManualPlaneZ()">鎖定</button>
+        </div>
+        <div class="input-row">
+          <input id="inputRealMm" type="number" step="0.01" placeholder="輸入 P1-P2 實際 mm，如 102.57" />
+          <button onclick="applyCalibration()">校正</button>
+          <button onclick="resetCalibration()">重設</button>
+        </div>
+        <div id="calibInfo" class="note">目前：即時 3D 深度 | 倍率 x1.0000</div>
+      </div>
+
+      <div class="card">
+        <h3>截圖與錄影</h3>
+        <div class="btn-row">
+          <button onclick="takeSnapshot()">📸 截圖</button>
+          <button id="btnRecord" onclick="toggleRecord()">🔴 開始錄影</button>
+        </div>
+        <div id="filesList" class="file-list"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const streamImg = document.getElementById('streamImg');
+    const videoWrap = document.getElementById('videoWrap');
+    const overlaySvg = document.getElementById('overlaySvg');
+    let latestState = null;
+    let pickingPlaneZ = false;
+    let hoverClient = null;
+    let lastHoverSent = 0;
+
+    function mapEventToImgCoords(e) {
+      const rect = streamImg.getBoundingClientRect();
+      const nw = streamImg.naturalWidth || (latestState ? latestState.width : 1280);
+      const nh = streamImg.naturalHeight || (latestState ? latestState.height : 800);
+      if (!rect.width || !rect.height) return null;
+      const x = Math.max(0, Math.min(nw - 1, Math.round((e.clientX - rect.left) * nw / rect.width)));
+      const y = Math.max(0, Math.min(nh - 1, Math.round((e.clientY - rect.top) * nh / rect.height)));
+      return { x, y, nw, nh, rx: e.clientX - rect.left, ry: e.clientY - rect.top, rw: rect.width, rh: rect.height };
+    }
+
+    function drawPreviewSvg(pt) {
+      if (!pt || !latestState) {
+        overlaySvg.innerHTML = '';
+        return;
+      }
+      const parts = [];
+      parts.push(`<line x1="${pt.rx}" y1="0" x2="${pt.rx}" y2="${pt.rh}" stroke="rgba(255,255,255,0.22)" stroke-dasharray="4 4" />`);
+      parts.push(`<line x1="0" y1="${pt.ry}" x2="${pt.rw}" y2="${pt.ry}" stroke="rgba(255,255,255,0.22)" stroke-dasharray="4 4" />`);
+      if (latestState.measure_mode === '2pt' && latestState.pt1 && !latestState.pt2) {
+        const p1x = latestState.pt1[0] * pt.rw / pt.nw;
+        const p1y = latestState.pt1[1] * pt.rh / pt.nh;
+        parts.push(`<line x1="${p1x}" y1="${p1y}" x2="${pt.rx}" y2="${pt.ry}" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 4" />`);
+      }
+      overlaySvg.innerHTML = parts.join('');
+    }
+
+    videoWrap.addEventListener('mousemove', async (e) => {
+      const pt = mapEventToImgCoords(e);
+      if (!pt) return;
+      hoverClient = pt;
+      drawPreviewSvg(pt);
+      const now = Date.now();
+      if (now - lastHoverSent < 80) return;
+      lastHoverSent = now;
+      try {
+        const res = await fetch('/api/hover', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ x: pt.x, y: pt.y })
+        });
+        const data = await res.json();
+        const zStr = data.hover_z_mm !== null ? `${data.hover_z_mm} mm` : '-';
+        const prevStr = data.preview_len_mm !== null ? ` | 預估長: ${data.preview_len_mm} mm` : '';
+        document.getElementById('cursorCoord').textContent = `座標: (${pt.x}, ${pt.y}) | Z: ${zStr}${prevStr}`;
+        document.getElementById('valHoverZ').textContent = data.hover_z_mm !== null ? data.hover_z_mm : '-';
+      } catch (_) {}
+    });
+
+    videoWrap.addEventListener('mouseleave', () => {
+      hoverClient = null;
+      overlaySvg.innerHTML = '';
+    });
+
+    videoWrap.addEventListener('click', async (e) => {
+      const pt = mapEventToImgCoords(e);
+      if (!pt) return;
+      if (pickingPlaneZ) {
+        pickingPlaneZ = false;
+        document.getElementById('btnPlaneToggle').classList.remove('active');
+        await postJson('/api/plane_z', { action: 'lock_at', x: pt.x, y: pt.y });
+        await refreshStatus();
+        return;
+      }
+      await postJson('/api/click', { x: pt.x, y: pt.y });
+      await refreshStatus();
+    });
+
+    videoWrap.addEventListener('contextmenu', async (e) => {
+      e.preventDefault();
+      await clearMarks();
+    });
+
+    async function postJson(url, payload = {}) {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      return res.json();
+    }
+
+    async function setMode(mode) { await postJson('/api/mode', { mode }); await refreshStatus(); }
+    async function setViewMode(view_mode) { await postJson('/api/view_mode', { view_mode }); await refreshStatus(); }
+    async function clearMarks() { await postJson('/api/clear'); await refreshStatus(); }
+    async function toggleLaser() { await postJson('/api/laser'); await refreshStatus(); }
+
+    function armPlanePick() {
+      pickingPlaneZ = !pickingPlaneZ;
+      document.getElementById('btnPlaneToggle').classList.toggle('active', pickingPlaneZ);
+      if (pickingPlaneZ) {
+        document.getElementById('statusText').textContent = '👉 請在畫面上點擊要鎖定平面深度 Z 的位置';
+      }
+    }
+
+    async function clearPlaneZ() {
+      pickingPlaneZ = false;
+      document.getElementById('btnPlaneToggle').classList.remove('active');
+      await postJson('/api/plane_z', { action: 'clear' });
+      await refreshStatus();
+    }
+
+    async function setManualPlaneZ() {
+      const val = parseFloat(document.getElementById('inputPlaneZ').value);
+      if (!val || val <= 50) return alert('請輸入大於 50 的深度數值 (mm)');
+      const r = await postJson('/api/plane_z', { action: 'set', value: val });
+      if (!r.ok) alert(r.error);
+      await refreshStatus();
+    }
+
+    async function applyCalibration() {
+      const val = parseFloat(document.getElementById('inputRealMm').value);
+      if (!val || val <= 0) return alert('請輸入大於 0 的實際尺寸 (mm)');
+      const r = await postJson('/api/calibrate', { real_mm: val });
+      if (!r.ok) alert(r.error);
+      await refreshStatus();
+    }
+
+    async function resetCalibration() {
+      await postJson('/api/calibrate', { reset: true });
+      await refreshStatus();
+    }
+
+    async function takeSnapshot() {
+      const r = await postJson('/api/snapshot');
+      if (!r.ok) alert(r.error);
+      await refreshStatus();
+    }
+
+    async function toggleRecord() {
+      await postJson('/api/record', { action: 'toggle' });
+      await refreshStatus();
+    }
+
+    async function refreshStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const st = await res.json();
+        latestState = st;
+
+        const connBadge = document.getElementById('connBadge');
+        connBadge.textContent = st.connected ? (st.demo_mode ? 'DEMO 模式' : '已連線') : '等待相機';
+        connBadge.className = 'badge ' + (st.connected ? 'ok' : 'err');
+
+        document.getElementById('devInfo').textContent = `${st.device_name} (${st.width}x${st.height})`;
+        document.getElementById('fpsInfo').textContent = `${st.fps} FPS`;
+        document.getElementById('fxInfo').textContent = `fx: ${st.fx}`;
+        if (!pickingPlaneZ) {
+          document.getElementById('statusText').textContent = st.status_message + (st.last_error ? ` (${st.last_error})` : '');
+        }
+
+        document.getElementById('valLen').textContent = st.last_len_mm !== null ? `${st.last_len_mm}` : '-';
+        document.getElementById('valDzPx').textContent = st.last_px_dist !== null
+          ? `${st.last_dz_mm !== null ? st.last_dz_mm + 'mm' : '-'} / ${st.last_px_dist}px`
+          : '-';
+        document.getElementById('valCircle').textContent = (st.circle_info && st.circle_info.real_mm !== null)
+          ? `${st.circle_info.real_mm}`
+          : (st.circle_info ? `${st.circle_info.dia_px}px` : '-');
+
+        document.getElementById('btnMode2pt').classList.toggle('active', st.measure_mode === '2pt');
+        document.getElementById('btnModeCircle').classList.toggle('active', st.measure_mode === 'circle');
+        document.getElementById('btnViewRgb').classList.toggle('active', st.view_mode === 'rgb');
+        document.getElementById('btnViewDepth').classList.toggle('active', st.view_mode === 'depth');
+        document.getElementById('btnViewOverlay').classList.toggle('active', st.view_mode === 'overlay');
+
+        const btnLaser = document.getElementById('btnLaser');
+        btnLaser.textContent = `🔦 IR 雷射: ${st.laser_enabled ? 'ON' : 'OFF'}`;
+        btnLaser.classList.toggle('success', st.laser_enabled);
+
+        const recBadge = document.getElementById('recBadge');
+        const btnRecord = document.getElementById('btnRecord');
+        if (st.is_recording) {
+          const mm = String(Math.floor(st.record_elapsed / 60)).padStart(2, '0');
+          const ss = String(st.record_elapsed % 60).padStart(2, '0');
+          recBadge.style.display = 'inline-block';
+          recBadge.textContent = `● REC ${mm}:${ss}`;
+          btnRecord.textContent = '⏹ 停止錄影';
+          btnRecord.classList.add('danger');
+        } else {
+          recBadge.style.display = 'none';
+          btnRecord.textContent = '🔴 開始錄影';
+          btnRecord.classList.remove('danger');
+        }
+
+        const planeTxt = st.plane_z_mm !== null ? `已鎖定平面 Z=${st.plane_z_mm}mm` : '即時 3D 深度';
+        document.getElementById('calibInfo').textContent = `目前：${planeTxt} | 倍率 x${st.scale_factor}`;
+
+        const files = [];
+        for (const f of (st.recordings || [])) {
+          files.push(`<a href="/outputs/recordings/${encodeURIComponent(f)}" download>🎬 ${f}</a>`);
+        }
+        for (const f of (st.captures || [])) {
+          files.push(`<a href="/outputs/captures/${encodeURIComponent(f)}" download>🖼 ${f}</a>`);
+        }
+        document.getElementById('filesList').innerHTML = files.join('') || '<div class="note">尚無截圖或錄影檔</div>';
+      } catch (_) {}
+    }
+
+    setInterval(refreshStatus, 500);
+    refreshStatus();
+  </script>
+</body>
+</html>
